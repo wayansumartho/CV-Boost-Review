@@ -1,11 +1,11 @@
-import { GoogleGenAI, Type, Schema, Chat } from "@google/genai";
+import { GoogleGenAI, Type, Chat } from "@google/genai";
 import { AnalysisResult } from "../types";
 
 // NOTE: In a real production app, ensure API_KEY is set in environment variables.
 // For this generated output, we assume process.env.API_KEY is available or injected.
 const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
 
-const analysisSchema: Schema = {
+const analysisSchema = {
   type: Type.OBJECT,
   properties: {
     score: { type: Type.NUMBER, description: "A generic assessment score from 0 to 100 based on CV quality and completeness." },
@@ -33,7 +33,7 @@ const analysisSchema: Schema = {
 export const analyzeCV = async (base64Data: string, mimeType: string): Promise<AnalysisResult> => {
   try {
     const response = await ai.models.generateContent({
-      model: "gemini-3-pro-preview",
+      model: "gemini-2.5-flash",
       contents: {
         parts: [
           {
@@ -69,7 +69,7 @@ export const analyzeCV = async (base64Data: string, mimeType: string): Promise<A
 
 export const createCVChatSession = async (base64Data: string, mimeType: string) => {
   const chat = ai.chats.create({
-    model: "gemini-3-pro-preview",
+    model: "gemini-2.5-flash",
     config: {
       systemInstruction: "You are an expert HR consultant. You have access to the candidate's CV. Answer specific questions about the candidate's skills, experience, and suitability.",
       thinkingConfig: { thinkingBudget: 2048 }

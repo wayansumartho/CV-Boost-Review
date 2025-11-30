@@ -106,7 +106,7 @@ const AuthScreen: React.FC<{ onLogin: (user: UserProfile) => void }> = ({ onLogi
           Sign in to CV-Boost AI
         </h2>
         <p className="mt-2 text-center text-sm text-slate-600">
-          Supercharge your hiring process with Gemini 3
+          Supercharge your hiring process with Gemini 2.5 Flash
         </p>
       </div>
 
@@ -182,8 +182,8 @@ const FileUpload: React.FC<{ onFileSelect: (file: File) => void }> = ({ onFileSe
 
 const AnalysisView: React.FC<{ 
   data: AnalysisResult; 
-  fileBase64: string; 
-  mimeType: string;
+  fileBase64?: string | null; 
+  mimeType?: string | null;
   onBack: () => void 
 }> = ({ data, fileBase64, mimeType, onBack }) => {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -191,8 +191,11 @@ const AnalysisView: React.FC<{
   const [chatSession, setChatSession] = useState<Chat | null>(null);
   const [isChatLoading, setIsChatLoading] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  
+  const isHistoryView = !fileBase64 || !mimeType;
 
   useEffect(() => {
+    if (!fileBase64 || !mimeType) return;
     const initChat = async () => {
       try {
         const session = await createCVChatSession(fileBase64, mimeType);
@@ -289,10 +292,15 @@ const AnalysisView: React.FC<{
                  <MessageSquare className="w-5 h-5 text-blue-600" />
                  <h3 className="font-semibold text-slate-800">Ask & Question</h3>
                </div>
-               <span className="text-xs text-slate-500 bg-white px-2 py-1 rounded border">Gemini 3</span>
+               <span className="text-xs text-slate-500 bg-white px-2 py-1 rounded border">Gemini 2.5 Flash</span>
              </div>
              <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-slate-50/50">
-               {messages.length === 0 && (
+               {isHistoryView && (
+                 <div className="text-center text-slate-400 mt-10 text-sm">
+                   Chat is unavailable for history items because the CV file is not stored.
+                 </div>
+               )}
+               {!isHistoryView && messages.length === 0 && (
                  <div className="text-center text-slate-400 mt-10 text-sm">
                    Ask anything about the candidate's experience, skills, or specific details from the CV.
                  </div>
@@ -324,12 +332,13 @@ const AnalysisView: React.FC<{
                    value={input}
                    onChange={(e) => setInput(e.target.value)}
                    onKeyDown={(e) => e.key === 'Enter' && handleSendMessage()}
-                   placeholder="Ex: Does he have leadership experience?"
-                   className="flex-1 border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm"
+                   placeholder={isHistoryView ? "Chat unavailable" : "Ex: Does he have leadership experience?"}
+                   disabled={isChatLoading || isHistoryView}
+                   className="flex-1 border border-slate-300 rounded-lg px-4 py-2 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm disabled:bg-slate-100 disabled:text-slate-400"
                  />
                  <button 
                    onClick={handleSendMessage}
-                   disabled={isChatLoading || !input.trim()}
+                   disabled={isChatLoading || !input.trim() || isHistoryView}
                    className="bg-blue-600 text-white p-2 rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
                  >
                    <Send className="w-5 h-5" />
@@ -389,63 +398,14 @@ const AnalysisView: React.FC<{
   );
 };
 
-const HistoryDrawer: React.FC<{ 
-  isOpen: boolean; 
-  onClose: () => void; 
-  history: CVRecord[]; 
-  onSelect: (record: CVRecord) => void 
-}> = ({ isOpen, onClose, history, onSelect }) => {
-  if (!isOpen) return null;
-
-  return (
-    <div className="fixed inset-0 z-[100] flex justify-end">
-      <div className="absolute inset-0 bg-black/20 backdrop-blur-sm" onClick={onClose}></div>
-      <div className="relative w-full max-w-md bg-white h-full shadow-2xl flex flex-col animate-in slide-in-from-right duration-300">
-        <div className="p-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-          <h2 className="font-semibold text-slate-800">History</h2>
-          <button onClick={onClose} className="p-1 hover:bg-slate-200 rounded-full transition-colors">
-            <X className="w-5 h-5 text-slate-500" />
-          </button>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4 space-y-3">
-          {history.length === 0 ? (
-            <div className="text-center text-slate-500 mt-10">No history found</div>
-          ) : (
-            history.map((record) => (
-              <div 
-                key={record.id} 
-                onClick={() => onSelect(record)}
-                className="p-3 bg-white border border-slate-200 rounded-lg hover:border-blue-400 hover:shadow-md cursor-pointer transition-all group"
-              >
-                <div className="flex justify-between items-start mb-1">
-                  <h4 className="font-medium text-slate-800 truncate pr-2">{record.fileName}</h4>
-                  <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${record.result.score > 70 ? 'bg-green-100 text-green-700' : 'bg-yellow-100 text-yellow-700'}`}>
-                    {record.result.score}
-                  </span>
-                </div>
-                <div className="flex items-center justify-between mt-2">
-                   <p className="text-xs text-slate-500">{new Date(record.timestamp).toLocaleDateString()}</p>
-                   <ChevronRight className="w-4 h-4 text-slate-300 group-hover:text-blue-500" />
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default function App() {
+const App: React.FC = () => {
   const [user, setUser] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
-  const [view, setView] = useState<'dashboard' | 'analysis'>('dashboard');
   const [analyzing, setAnalyzing] = useState(false);
-  const [currentAnalysis, setCurrentAnalysis] = useState<AnalysisResult | null>(null);
-  const [currentFileBase64, setCurrentFileBase64] = useState<string>('');
-  const [currentMimeType, setCurrentMimeType] = useState<string>('');
-  
-  const [historyOpen, setHistoryOpen] = useState(false);
+  const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null);
+  const [fileBase64, setFileBase64] = useState<string | null>(null);
+  const [fileMimeType, setFileMimeType] = useState<string | null>(null);
+  const [showHistory, setShowHistory] = useState(false);
   const [history, setHistory] = useState<CVRecord[]>([]);
 
   useEffect(() => {
@@ -458,27 +418,14 @@ export default function App() {
           photoURL: firebaseUser.photoURL,
           isGuest: false
         });
-        loadHistory(firebaseUser.uid);
-      } else {
-        // Only reset if we are not in guest mode intentionally
-        // But since onAuthStateChanged fires on init, we need to handle explicit Guest check elsewhere or here.
-        // For simplicity: if firebase user is null, we are logged out unless manual guest override.
-        // Since `user` state controls app flow, we let the AuthScreen handle the "Guest" set.
-        // But if we refresh page, guest is lost. That's acceptable for this scope.
       }
       setLoading(false);
     });
-    return unsubscribe;
+    return () => unsubscribe();
   }, []);
 
-  const loadHistory = async (uid: string) => {
-    const recs = await getUserHistory(uid);
-    setHistory(recs);
-  };
-
-  const handleLogin = (u: UserProfile) => {
-    setUser(u);
-    if (!u.isGuest) loadHistory(u.uid);
+  const handleLogin = (loggedInUser: UserProfile) => {
+    setUser(loggedInUser);
   };
 
   const handleLogout = async () => {
@@ -486,54 +433,52 @@ export default function App() {
       await signOut(auth);
     }
     setUser(null);
-    setView('dashboard');
-    setCurrentAnalysis(null);
+    setAnalysisResult(null);
+    setFileBase64(null);
+    setShowHistory(false);
   };
 
   const handleFileSelect = async (file: File) => {
+    if (!user) return;
     setAnalyzing(true);
+    setAnalysisResult(null);
+    
     try {
-      // 1. "ADK" Processing
       const { base64, mimeType } = await processPDF(file);
-      
-      // 2. Gemini Analysis
+      setFileBase64(base64);
+      setFileMimeType(mimeType);
+
       const result = await analyzeCV(base64, mimeType);
-      
-      // 3. Save to DB (if not guest)
-      if (!user?.isGuest && user?.uid) {
-        await saveAnalysis(user.uid, file.name, result);
-        loadHistory(user.uid); // refresh history
+      setAnalysisResult(result);
+
+      if (user.uid && !user.isGuest) {
+         await saveAnalysis(user.uid, file.name, result);
       }
 
-      setCurrentAnalysis(result);
-      setCurrentFileBase64(base64);
-      setCurrentMimeType(mimeType);
-      setView('analysis');
     } catch (error) {
-      alert("Analysis failed. Please try again. Ensure the file is a valid PDF.");
-      console.error(error);
+      console.error("Analysis failed", error);
+      alert("Analysis failed. Please try again.");
     } finally {
       setAnalyzing(false);
     }
   };
 
-  const handleHistorySelect = (record: CVRecord) => {
-    // Note: We don't store the full base64 in history to save space in this demo.
-    // In a real app, we'd fetch the file from Storage. 
-    // For this demo, we'll view the result but disable Chat if file is missing (or mock it).
-    // The prompt says "Ask about the CV that has been analyzed". 
-    // If the user loads from history, we strictly might not have the file content for context unless we stored it.
-    // I will show the result but alert that chat requires re-upload for historical items in this specific implementation 
-    // unless I store the text content. 
-    // Strategy: Just show result.
-    setCurrentAnalysis(record.result);
-    setCurrentFileBase64(''); // Empty indicates no live context for chat
-    setView('analysis');
-    setHistoryOpen(false);
+  const loadHistory = async () => {
+    if (user?.uid && !user.isGuest) {
+      const records = await getUserHistory(user.uid);
+      setHistory(records);
+    }
+  };
+
+  const toggleHistory = () => {
+    if (!showHistory) {
+      loadHistory();
+    }
+    setShowHistory(!showHistory);
   };
 
   if (loading) {
-    return <div className="h-screen flex items-center justify-center bg-slate-50"><Activity className="w-10 h-10 text-blue-600 animate-pulse" /></div>;
+    return <div className="min-h-screen flex items-center justify-center bg-slate-50">Loading...</div>;
   }
 
   if (!user) {
@@ -541,72 +486,77 @@ export default function App() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-50 pb-20">
+    <div className="min-h-screen bg-slate-50 font-sans text-slate-900">
       <Header 
         user={user} 
         onLogout={handleLogout} 
-        onNavigateHome={() => setView('dashboard')}
-        toggleHistory={() => setHistoryOpen(true)}
+        onNavigateHome={() => {
+            setAnalysisResult(null);
+            setShowHistory(false);
+        }}
+        toggleHistory={toggleHistory}
       />
 
-      <HistoryDrawer 
-        isOpen={historyOpen} 
-        onClose={() => setHistoryOpen(false)} 
-        history={history}
-        onSelect={handleHistorySelect}
-      />
-
-      <main className="animate-in fade-in duration-500">
-        {view === 'dashboard' && (
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
-            <div className="text-center mb-12">
-              <h1 className="text-4xl font-extrabold text-slate-900 tracking-tight sm:text-5xl mb-4">
-                Resume Intelligence <span className="text-blue-600">Reimagined</span>
+      <main>
+        {showHistory ? (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+            <h2 className="text-2xl font-bold mb-6">Analysis History</h2>
+            <div className="grid gap-4">
+              {history.map(record => (
+                <div key={record.id} className="bg-white p-4 rounded-lg shadow border border-slate-200 cursor-pointer hover:border-blue-400 transition-colors"
+                     onClick={() => {
+                        setAnalysisResult(record.result);
+                        setFileBase64(null);
+                        setFileMimeType(null);
+                        setShowHistory(false);
+                     }}
+                >
+                  <div className="flex justify-between items-center">
+                    <div>
+                        <h3 className="font-semibold text-lg">{record.fileName}</h3>
+                        <p className="text-sm text-slate-500">{new Date(record.timestamp).toLocaleString()}</p>
+                    </div>
+                    <div className="text-2xl font-bold text-blue-600">
+                        {record.result.score}
+                    </div>
+                  </div>
+                </div>
+              ))}
+              {history.length === 0 && <p className="text-slate-500">No history found.</p>}
+            </div>
+          </div>
+        ) : analysisResult ? (
+          <AnalysisView 
+            data={analysisResult} 
+            fileBase64={fileBase64}
+            mimeType={fileMimeType}
+            onBack={() => setAnalysisResult(null)} 
+          />
+        ) : (
+          <div className="flex flex-col items-center justify-center py-20 px-4">
+            <div className="text-center max-w-2xl mx-auto mb-10">
+              <h1 className="text-4xl font-extrabold text-slate-900 sm:text-5xl mb-4">
+                Optimize Your Resume with <span className="text-blue-600">Gemini AI</span>
               </h1>
-              <p className="max-w-2xl mx-auto text-lg text-slate-600">
-                Upload a CV PDF. Get instant AI scoring, SWOT analysis, and professional refinement suggestions powered by Gemini 3.
+              <p className="text-lg text-slate-600">
+                Upload your CV to get an instant professional assessment, score, and tailored improvement suggestions powered by Google's most capable AI.
               </p>
             </div>
-
+            
             {analyzing ? (
-              <div className="max-w-xl mx-auto bg-white rounded-2xl shadow-lg border border-slate-100 p-12 text-center">
-                 <div className="relative w-20 h-20 mx-auto mb-6">
-                   <div className="absolute inset-0 border-4 border-slate-100 rounded-full"></div>
-                   <div className="absolute inset-0 border-4 border-blue-600 rounded-full border-t-transparent animate-spin"></div>
-                   <Activity className="absolute inset-0 m-auto text-blue-600 w-8 h-8" />
-                 </div>
-                 <h3 className="text-xl font-bold text-slate-800 mb-2">Analyzing Candidate Profile</h3>
-                 <p className="text-slate-500">Our AI Agent is processing the document structure and evaluating skills...</p>
+              <div className="flex flex-col items-center justify-center p-12 bg-white rounded-xl shadow-lg border border-blue-100">
+                 <div className="w-16 h-16 border-4 border-blue-100 border-t-blue-600 rounded-full animate-spin mb-6"></div>
+                 <h3 className="text-xl font-semibold text-slate-800 animate-pulse">Analyzing Resume...</h3>
+                 <p className="text-slate-500 mt-2">Reading structure, identifying skills, and checking formatting.</p>
               </div>
             ) : (
               <FileUpload onFileSelect={handleFileSelect} />
             )}
-            
-            <div className="mt-16 grid grid-cols-1 md:grid-cols-3 gap-8 max-w-5xl mx-auto">
-              {[
-                { icon: FileText, title: "Smart Extraction", desc: "Instantly parses PDF structure to identify key qualifications." },
-                { icon: Activity, title: "Unbiased Scoring", desc: "Data-driven assessment from 0-100 based on role fit." },
-                { icon: MessageSquare, title: "Interactive Q&A", desc: "Ask specific questions about the candidate's history." }
-              ].map((feat, i) => (
-                <div key={i} className="bg-white p-6 rounded-xl border border-slate-100 shadow-sm hover:shadow-md transition-shadow">
-                  <feat.icon className="w-10 h-10 text-blue-500 mb-4" />
-                  <h3 className="text-lg font-semibold text-slate-900 mb-2">{feat.title}</h3>
-                  <p className="text-slate-600 text-sm">{feat.desc}</p>
-                </div>
-              ))}
-            </div>
           </div>
-        )}
-
-        {view === 'analysis' && currentAnalysis && (
-          <AnalysisView 
-            data={currentAnalysis} 
-            fileBase64={currentFileBase64} 
-            mimeType={currentMimeType}
-            onBack={() => setView('dashboard')} 
-          />
         )}
       </main>
     </div>
   );
-}
+};
+
+export default App;
