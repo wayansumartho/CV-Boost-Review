@@ -1,0 +1,5 @@
+{
+  "name": "CV-Boost AI",
+  "description": "An AI-powered HR tool for rapid CV assessment, utilizing Gemini 3 for scoring, analysis, and refinement.",
+  "requestFramePermissions": []
+}
